@@ -1,0 +1,195 @@
+{
+  "info": {
+    "_postman_id": "5f5e4d7b-4c93-4f4e-9f62-7e6a1e5b4c01",
+    "name": "Order Management API",
+    "description": "Manual verification collection for the Order Management API. Run requests in order; the create request saves orderId for later requests. The delete request is last because it removes the sample order.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    { "key": "baseUrl", "value": "http://localhost:8080" },
+    { "key": "customerId", "value": "101" },
+    { "key": "orderId", "value": "1" },
+    { "key": "idempotencyKey", "value": "order-demo-1001" }
+  ],
+  "item": [
+    {
+      "name": "01 - Create order (201)",
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Content-Type", "value": "application/json" },
+          { "key": "Idempotency-Key", "value": "{{idempotencyKey}}" }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"customerName\": \"Rahul\",\n  \"productName\": \"Headphones\",\n  \"customerId\": {{customerId}},\n  \"quantity\": 1,\n  \"amount\": 4500.00\n}",
+          "options": { "raw": { "language": "json" } }
+        },
+        "url": "{{baseUrl}}/api/v1/orders"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Created', function () { pm.response.to.have.status(201); });",
+              "const body = pm.response.json();",
+              "if (body.id !== undefined) pm.collectionVariables.set('orderId', String(body.id));",
+              "pm.test('Response contains order ID', function () { pm.expect(body.id).to.exist; });",
+              "pm.test('Location header is present', function () { pm.expect(pm.response.headers.get('Location')).to.exist; });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "02 - Replay same key and payload (201, same order)",
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Content-Type", "value": "application/json" },
+          { "key": "Idempotency-Key", "value": "{{idempotencyKey}}" }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"customerName\": \"Rahul\",\n  \"productName\": \"Headphones\",\n  \"customerId\": {{customerId}},\n  \"quantity\": 1,\n  \"amount\": 4500.00\n}",
+          "options": { "raw": { "language": "json" } }
+        },
+        "url": "{{baseUrl}}/api/v1/orders"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Replay returns created response', function () { pm.response.to.have.status(201); });",
+              "const body = pm.response.json();",
+              "pm.test('Replay returns the original order ID', function () { pm.expect(String(body.id)).to.eql(pm.collectionVariables.get('orderId')); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "03 - Reuse key with different payload (409)",
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Content-Type", "value": "application/json" },
+          { "key": "Idempotency-Key", "value": "{{idempotencyKey}}" }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"customerName\": \"Rahul\",\n  \"productName\": \"Gaming Laptop\",\n  \"customerId\": {{customerId}},\n  \"quantity\": 1,\n  \"amount\": 85000.00\n}",
+          "options": { "raw": { "language": "json" } }
+        },
+        "url": "{{baseUrl}}/api/v1/orders"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Different payload with same key is rejected', function () { pm.response.to.have.status(409); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "04 - Get order by ID (200)",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/api/v1/orders/{{orderId}}"
+      },
+      "event": [
+        { "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('Order found', function () { pm.response.to.have.status(200); });"] } }
+      ]
+    },
+    {
+      "name": "05 - Get all orders (200)",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/api/v1/orders"
+      },
+      "event": [
+        { "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('Orders retrieved', function () { pm.response.to.have.status(200); });"] } }
+      ]
+    },
+    {
+      "name": "06 - Update order (PUT 200)",
+      "request": {
+        "method": "PUT",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"customerName\": \"Rahul\",\n  \"productName\": \"Wireless Headphones\",\n  \"customerId\": {{customerId}},\n  \"quantity\": 1,\n  \"amount\": 4999.00\n}",
+          "options": { "raw": { "language": "json" } }
+        },
+        "url": "{{baseUrl}}/api/v1/orders/{{orderId}}"
+      },
+      "event": [
+        { "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('Order updated', function () { pm.response.to.have.status(200); });"] } }
+      ]
+    },
+    {
+      "name": "07 - Update order status (PATCH 200)",
+      "request": {
+        "method": "PATCH",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"status\": \"CONFIRMED\"\n}",
+          "options": { "raw": { "language": "json" } }
+        },
+        "url": "{{baseUrl}}/api/v1/orders/{{orderId}}/status"
+      },
+      "event": [
+        { "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('Order status updated', function () { pm.response.to.have.status(200); });", "pm.test('Status is CONFIRMED', function () { pm.expect(pm.response.json().status).to.eql('CONFIRMED'); });"] } }
+      ]
+    },
+    {
+      "name": "08 - Customer orders with status filter and pagination (200)",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/api/v1/orders/customers/{{customerId}}/orders?status=CONFIRMED&page=0&size=20&sort=createdAt,desc"
+      },
+      "event": [
+        { "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('Customer orders page retrieved', function () { pm.response.to.have.status(200); });", "const body = pm.response.json();", "pm.test('Page metadata is present', function () { pm.expect(body).to.have.property('content'); pm.expect(body).to.have.property('totalElements'); });"] } }
+      ]
+    },
+    {
+      "name": "09 - Get order V2 (200)",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/api/v2/orders/{{orderId}}"
+      },
+      "event": [
+        { "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('V2 order retrieved', function () { pm.response.to.have.status(200); });", "const body = pm.response.json();", "pm.test('V2-only fields are present', function () { pm.expect(body).to.have.property('estimatedDeliveryDate'); pm.expect(body).to.have.property('paymentStatus'); });"] } }
+      ]
+    },
+    {
+      "name": "10 - Delete order (204)",
+      "request": {
+        "method": "DELETE",
+        "url": "{{baseUrl}}/api/v1/orders/{{orderId}}"
+      },
+      "event": [
+        { "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('Order deleted', function () { pm.response.to.have.status(204); });"] } }
+      ]
+    },
+    {
+      "name": "11 - Get deleted order (404)",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/api/v1/orders/{{orderId}}"
+      },
+      "event": [
+        { "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('Deleted order is not found', function () { pm.response.to.have.status(404); });"] } }
+      ]
+    }
+  ]
+}
